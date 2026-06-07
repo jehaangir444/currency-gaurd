@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CurrencyGuard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; color: #1a1a1a; min-height: 100vh; display: flex; flex-direction: column; transition: background 0.3s, color 0.3s; }
+    body.dark { background: #0f0f1a; color: #e2e8f0; }
+    body.dark header { background: #0a0a14; }
+    body.dark select, body.dark .result-card, body.dark .feature-card, body.dark .history-card { background: #1a1a2e; border-color: #2d3748; color: #e2e8f0; }
+    body.dark .upload-zone { background: #1a1a2e; border-color: #2d3748; }
+    body.dark .tabs { border-color: #2d3748; }
+    body.dark .tab-btn { color: #718096; }
+    body.dark .tab-btn.active { color: #e2e8f0; border-color: #e2e8f0; }
+    body.dark footer { background: #0a0a14; border-color: #2d3748; }
+    body.dark .action-btn { background: #1a1a2e; color: #e2e8f0; border-color: #2d3748; }
+
+    header { background: #1a1a2e; color: white; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .header-inner { text-align: center; flex: 1; }
+    .logo { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 4px; }
+    .logo-text { font-size: 22px; font-weight: 700; }
+    .tagline { font-size: 13px; color: #a0aec0; }
+    .dark-toggle { background: none; border: 1px solid #ffffff30; border-radius: 8px; color: white; font-size: 18px; padding: 6px 10px; cursor: pointer; }
+
+    main { flex: 1; max-width: 700px; width: 100%; margin: 28px auto; padding: 0 16px; }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 2px solid #e2e8f0; }
+    .tab-btn { background: none; border: none; padding: 10px 18px; font-size: 14px; font-weight: 600; color: #718096; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.2s; }
+    .tab-btn.active { color: #1a1a2e; border-bottom: 3px solid #1a1a2e; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; color: #4a5568; margin-bottom: 6px; }
+    select { width: 100%; padding: 10px 14px; font-size: 14px; border: 1.5px solid #cbd5e0; border-radius: 10px; background: white; color: #1a1a1a; outline: none; cursor: pointer; }
+
+    .upload-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .upload-zone { border: 2px dashed #cbd5e0; border-radius: 14px; padding: 28px 16px; text-align: center; cursor: pointer; background: white; transition: all 0.2s; }
+    .upload-zone:hover { border-color: #1a1a2e; background: #f7fafc; }
+    .camera-zone { border-color: #9f7aea; }
+    .camera-zone:hover { border-color: #6b46c1; background: #faf5ff; }
+    .upload-icon { font-size: 32px; margin-bottom: 8px; }
+    .upload-title { font-size: 14px; font-weight: 600; color: #2d3748; margin-bottom: 4px; }
+    .upload-sub { font-size: 12px; color: #a0aec0; }
+    #preview-img { max-width: 100%; max-height: 180px; border-radius: 10px; margin-top: 12px; border: 1px solid #e2e8f0; }
+
+    .analyze-btn { width: 100%; padding: 13px; background: #1a1a2e; color: white; font-size: 15px; font-weight: 600; border: none; border-radius: 12px; cursor: pointer; transition: all 0.2s; margin-bottom: 20px; }
+    .analyze-btn:hover:not(:disabled) { background: #2d2d4e; transform: translateY(-1px); }
+    .analyze-btn:disabled { background: #a0aec0; cursor: not-allowed; }
+
+    .result-card { background: white; border-radius: 14px; padding: 20px; border: 1px solid #e2e8f0; margin-bottom: 16px; }
+    .result-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .verdict-badge { display: inline-block; padding: 5px 14px; border-radius: 20px; font-size: 13px; font-weight: 700; }
+    .badge-genuine { background: #c6f6d5; color: #22543d; }
+    .badge-suspicious { background: #fed7d7; color: #742a2a; }
+    .badge-uncertain { background: #fefcbf; color: #744210; }
+    .confidence-text { font-size: 13px; color: #718096; margin-left: auto; }
+    .result-summary { font-size: 14px; color: #4a5568; margin-bottom: 14px; line-height: 1.6; }
+    .checks-list { border-top: 1px solid #e2e8f0; padding-top: 12px; }
+    .check-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; font-size: 14px; }
+    .check-label { font-weight: 600; color: #2d3748; }
+    .check-note { color: #718096; }
+    .result-disclaimer { font-size: 12px; color: #a0aec0; margin-top: 14px; padding-top: 10px; border-top: 1px solid #f0f0f0; }
+    .loading-text { text-align: center; color: #718096; font-size: 15px; padding: 20px; }
+
+    .result-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .action-btn { flex: 1; padding: 9px; border: 1.5px solid #cbd5e0; border-radius: 10px; background: white; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; color: #2d3748; min-width: 100px; }
+    .action-btn:hover { background: #f7fafc; border-color: #1a1a2e; }
+
+    .history-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .clear-btn { background: none; border: 1px solid #fed7d7; color: #c53030; border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+    .history-card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 14px; }
+    .history-thumb { width: 50px; height: 50px; object-fit: cover; border-radius: 8px; flex-shrink: 0; border: 1px solid #e2e8f0; }
+    .history-date { font-size: 12px; color: #a0aec0; margin-top: 2px; }
+    .empty-msg { color: #a0aec0; font-size: 14px; text-align: center; padding: 30px 0; }
+
+    .feature-card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: flex-start; gap: 12px; }
+    .feature-icon { font-size: 22px; flex-shrink: 0; }
+    .feature-title { font-size: 14px; font-weight: 600; color: #1a1a2e; margin-bottom: 4px; }
+    .feature-desc { font-size: 13px; color: #718096; line-height: 1.6; }
+
+    footer { text-align: center; padding: 14px; font-size: 13px; color: #a0aec0; border-top: 1px solid #e2e8f0; background: white; }
+
+    @media (max-width: 480px) {
+      .upload-options { grid-template-columns: 1fr; }
+      .result-actions { flex-direction: column; }
+      .logo-text { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <span>🔍</span>
+        <span class="logo-text">CurrencyGuard</span>
+      </div>
+      <p class="tagline">AI-powered fake currency detection</p>
+    </div>
+    <button class="dark-toggle" onclick="toggleDark()">🌙</button>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('detect', this)">🔍 Detect</button>
+      <button class="tab-btn" onclick="showTab('history', this)">📊 History</button>
+      <button class="tab-btn" onclick="showTab('guide', this)">📖 Guide</button>
+    </div>
+
+    <!-- DETECT TAB -->
+    <section id="tab-detect" class="tab-content active">
+      <div class="form-group">
+        <label for="currency-select">Select currency</label>
+        <select id="currency-select">
+          <option value="">-- Choose a currency --</option>
+          <option value="PKR">🇵🇰 Pakistani Rupee (PKR)</option>
+          <option value="USD">🇺🇸 US Dollar (USD)</option>
+          <option value="EUR">🇪🇺 Euro (EUR)</option>
+          <option value="GBP">🇬🇧 British Pound (GBP)</option>
+          <option value="SAR">🇸🇦 Saudi Riyal (SAR)</option>
+          <option value="AED">🇦🇪 UAE Dirham (AED)</option>
+          <option value="INR">🇮🇳 Indian Rupee (INR)</option>
+          <option value="Other">🌍 Other</option>
+        </select>
+      </div>
+
+      <div class="upload-options">
+        <div class="upload-zone" onclick="document.getElementById('file-input').click()">
+          <div class="upload-icon">📁</div>
+          <p class="upload-title">Upload from gallery</p>
+          <p class="upload-sub">JPG, PNG, WEBP — any format</p>
+          <img id="preview-img" src="" alt="preview" style="display:none;" />
+        </div>
+        <div class="upload-zone camera-zone" onclick="document.getElementById('camera-input').click()">
+          <div class="upload-icon">📸</div>
+          <p class="upload-title">Take a photo</p>
+          <p class="upload-sub">Use your camera directly</p>
+        </div>
+      </div>
+
+      <input type="file" id="file-input"   accept="image/*"          style="display:none;" onchange="handleFileUpload(event)" />
+      <input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleFileUpload(event)" />
+
+      <button class="analyze-btn" id="analyze-btn" onclick="analyzeImage()" disabled>
+        🔍 Analyze Note
+      </button>
+      <div id="result-area"></div>
+    </section>
+
+    <!-- HISTORY TAB -->
+    <section id="tab-history" class="tab-content">
+      <div class="history-header">
+        <h3 style="font-size:16px;font-weight:600;">Scan History</h3>
+        <button class="clear-btn" onclick="clearHistory()">🗑️ Clear all</button>
+      </div>
+      <div id="history-list"><p class="empty-msg">No scans yet.</p></div>
+    </section>
+
+    <!-- GUIDE TAB -->
+    <section id="tab-guide" class="tab-content">
+      <div class="form-group">
+        <label for="guide-currency">Select currency</label>
+        <select id="guide-currency" onchange="renderGuide()">
+          <option value="PKR">🇵🇰 Pakistani Rupee (PKR)</option>
+          <option value="USD">🇺🇸 US Dollar (USD)</option>
+          <option value="EUR">🇪🇺 Euro (EUR)</option>
+          <option value="GBP">🇬🇧 British Pound (GBP)</option>
+          <option value="SAR">🇸🇦 Saudi Riyal (SAR)</option>
+          <option value="AED">🇦🇪 UAE Dirham (AED)</option>
+          <option value="INR">🇮🇳 Indian Rupee (INR)</option>
+        </select>
+      </div>
+      <div id="guide-content"></div>
+    </section>
+  </main>
+
+  <footer>CurrencyGuard — for educational and verification purposes only</footer>
+
+  <script>
+    // ========================
+    // SECURITY FEATURES DATA
+    // ========================
+    const securityFeatures = {
+      PKR: [
+        { icon: "✨", title: "Security thread", desc: "A metallic thread embedded in the paper — visible as a dark stripe when held up to light." },
+        { icon: "💧", title: "Watermark", desc: "Muhammad Ali Jinnah's portrait watermark appears when held against light." },
+        { icon: "🎨", title: "Color-shifting ink", desc: "The numeral on high-denomination notes shifts color when tilted (gold to green)." },
+        { icon: "👆", title: "Raised print", desc: "The SBP logo and text feel raised and rough to the touch." },
+        { icon: "👁️", title: "See-through register", desc: "A crescent and star pattern aligns perfectly when held to light." },
+        { icon: "🔬", title: "Microprinting", desc: "Tiny text 'STATE BANK OF PAKISTAN' invisible to the naked eye." },
+      ],
+      USD: [
+        { icon: "✨", title: "Security ribbon", desc: "A blue 3D ribbon woven into the paper on $100 notes." },
+        { icon: "💧", title: "Watermark", desc: "A faint image of Benjamin Franklin visible when held to light." },
+        { icon: "🎨", title: "Color-shifting ink", desc: "The numeral '100' shifts from copper to green when tilted." },
+        { icon: "👆", title: "Raised print", desc: "'THE UNITED STATES OF AMERICA' text feels raised to the touch." },
+        { icon: "🔦", title: "UV features", desc: "A security strip glows pink under ultraviolet light." },
+        { icon: "🔬", title: "Microprinting", desc: "'USA 100' appears inside the security ribbon." },
+      ],
+      EUR: [
+        { icon: "✨", title: "Hologram stripe", desc: "A shiny stripe shows the value and euro symbol when tilted." },
+        { icon: "💧", title: "Watermark", desc: "The architectural motif and denomination appear when held to light." },
+        { icon: "🎨", title: "Emerald number", desc: "The shiny number moves up and down when tilted." },
+        { icon: "👆", title: "Raised print", desc: "ECB initials and large value numeral feel raised." },
+        { icon: "🔬", title: "Microprinting", desc: "Tiny letters appear in the main image and hologram band." },
+        { icon: "👁️", title: "See-through number", desc: "The value numeral aligns perfectly when held to light." },
+      ],
+      GBP: [
+        { icon: "✨", title: "Holographic foil", desc: "A foil patch shows the pound symbol and numeral, shifting when tilted." },
+        { icon: "💧", title: "Watermark", desc: "The monarch portrait and value appear when held to light." },
+        { icon: "🎨", title: "Color-shifting ink", desc: "The numeral on £50 notes shifts from purple to teal." },
+        { icon: "👆", title: "Raised print", desc: "'Bank of England' text feels distinctly raised." },
+        { icon: "🔦", title: "UV features", desc: "Denomination numeral fluoresces brightly under UV light." },
+        { icon: "🔬", title: "Microprinting", desc: "Tiny text visible only under magnification." },
+      ],
+      SAR: [
+        { icon: "✨", title: "Security thread", desc: "Reads 'SAMA' and the value under different light angles." },
+        { icon: "💧", title: "Watermark", desc: "The Saudi coat of arms appears when held to light." },
+        { icon: "🎨", title: "Color-shifting ink", desc: "The value numeral changes color when the note is tilted." },
+        { icon: "👆", title: "Raised print", desc: "Key text and symbols feel raised due to intaglio printing." },
+        { icon: "🔦", title: "UV features", desc: "Special fibers and patterns glow under UV." },
+        { icon: "🔬", title: "Microprinting", desc: "Fine repeated text in security patterns across the note." },
+      ],
+      AED: [
+        { icon: "🎨", title: "Color-shifting ink", desc: "The numeral on higher denominations shifts color when tilted." },
+        { icon: "💧", title: "Watermark", desc: "The UAE emblem and denomination appear under light." },
+        { icon: "✨", title: "Security thread", desc: "Embedded metallic thread with 'UAE' text." },
+        { icon: "👆", title: "Raised print", desc: "Tactile raised print on key design elements." },
+        { icon: "🔦", title: "UV features", desc: "Fluorescent features visible under ultraviolet light." },
+        { icon: "🔬", title: "Microprinting", desc: "Fine microtext integrated into the design." },
+      ],
+      INR: [
+        { icon: "✨", title: "Security thread", desc: "Reads 'Bharat' and 'RBI', changes color when tilted." },
+        { icon: "💧", title: "Watermark", desc: "Mahatma Gandhi's portrait and the Ashoka Pillar emblem." },
+        { icon: "🎨", title: "Color-shifting ink", desc: "Numeral shifts from green to blue when tilted on ₹500 and ₹2000." },
+        { icon: "👆", title: "Raised print", desc: "Intaglio printing makes RBI, Bharat, and numerals feel raised." },
+        { icon: "🔦", title: "UV features", desc: "Security thread and fibers glow under UV light." },
+        { icon: "🔬", title: "Microprinting", desc: "'RBI' and 'Bharat' appear in microprint lines." },
+      ],
+    };
+
+    // ========================
+    // DARK MODE
+    // ========================
+    function toggleDark() {
+      document.body.classList.toggle('dark');
+      const isDark = document.body.classList.contains('dark');
+      document.querySelector('.dark-toggle').textContent = isDark ? '☀️' : '🌙';
+      localStorage.setItem('darkMode', isDark ? '1' : '0');
+    }
+    if (localStorage.getItem('darkMode') === '1') {
+      document.body.classList.add('dark');
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelector('.dark-toggle').textContent = '☀️';
+      });
+    }
+
+    // ========================
+    // TABS
+    // ========================
+    function showTab(tabName, btn) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+      btn.classList.add('active');
+      if (tabName === 'guide') renderGuide();
+      if (tabName === 'history') renderHistory();
+    }
+
+    // ========================
+    // GUIDE
+    // ========================
+    function renderGuide() {
+      const currency = document.getElementById('guide-currency').value;
+      const features = securityFeatures[currency] || [];
+      document.getElementById('guide-content').innerHTML = features.map(f => `
+        <div class="feature-card">
+          <div class="feature-icon">${f.icon}</div>
+          <div>
+            <div class="feature-title">${f.title}</div>
+            <div class="feature-desc">${f.desc}</div>
+          </div>
+        </div>`).join('');
+    }
+
+    // ========================
+    // IMAGE UPLOAD
+    // ========================
+    let uploadedImageBase64 = null;
+    let uploadedPreviewSrc  = null;
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        uploadedImageBase64 = e.target.result.split(',')[1];
+        uploadedPreviewSrc  = e.target.result;
+        const preview = document.getElementById('preview-img');
+        preview.src = e.target.result;
+        preview.style.display = 'block';
+        document.getElementById('analyze-btn').disabled = false;
+        document.getElementById('result-area').innerHTML = '';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ========================
+    // AI ANALYSIS
+    // ========================
+    async function analyzeImage() {
+      const currency = document.getElementById('currency-select').value || 'unknown currency';
+      const btn = document.getElementById('analyze-btn');
+      const resultArea = document.getElementById('result-area');
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Analyzing...';
+      resultArea.innerHTML = '<p class="loading-text">🔍 Analyzing your note with AI... please wait.</p>';
+
+      try {
+        const response = await fetch("http://127.0.0.1:5000/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: uploadedImageBase64, currency })
+        });
+        const result = await response.json();
+        if (result.error) throw new Error(result.error);
+        showResult(result, currency);
+        saveToHistory(result, currency, uploadedPreviewSrc);
+      } catch (error) {
+        resultArea.innerHTML = `
+          <div class="result-card">
+            <p style="color:#c53030;font-size:14px;">❌ Failed. Make sure app.py is running.<br>
+            <small style="color:#718096;">${error.message}</small></p>
+          </div>`;
+      }
+      btn.disabled = false;
+      btn.textContent = '🔍 Analyze Note';
+    }
+
+    // ========================
+    // SHOW RESULT
+    // ========================
+    // ========================
+// SHOW RESULT — replace your existing showResult function with this
+// ========================
+function showResult(result, currency) {
+  let badgeClass = 'badge-uncertain', icon = '⚠️';
+  if (result.verdict === 'LIKELY GENUINE')   { badgeClass = 'badge-genuine';    icon = '✅'; }
+  if (result.verdict === 'SUSPICIOUS')        { badgeClass = 'badge-suspicious'; icon = '🚨'; }
+  if (result.verdict === 'WRONG CURRENCY')    { badgeClass = 'badge-suspicious'; icon = '❌'; }
+
+  // Show wrong currency warning box
+  let wrongCurrencyHTML = '';
+  if (result.verdict === 'WRONG CURRENCY') {
+    wrongCurrencyHTML = `
+      <div style="background:#fff3cd; border:1.5px solid #ffc107; border-radius:10px; padding:14px; margin-bottom:14px;">
+        <p style="font-size:14px; font-weight:700; color:#856404; margin-bottom:6px;">⚠️ Wrong Currency Detected!</p>
+        <p style="font-size:13px; color:#856404;">
+          You selected: <strong>${result.selected_currency}</strong><br>
+          But the image shows: <strong>${result.actual_currency}</strong><br><br>
+          Please upload the correct currency note or change your selection.
+        </p>
+      </div>`;
+  }
+
+  const checksHTML = (result.checks || []).map(c => {
+    const ci = c.status === 'pass' ? '✅' : c.status === 'fail' ? '❌' : '➖';
+    return `<div class="check-row"><span>${ci}</span>
+      <div><span class="check-label">${c.label}</span>
+      <span class="check-note"> — ${c.note}</span></div></div>`;
+  }).join('');
+
+  document.getElementById('result-area').innerHTML = `
+    <div class="result-card" id="result-card-content">
+      ${wrongCurrencyHTML}
+      <div class="result-header">
+        <span style="font-size:22px;">${icon}</span>
+        <span class="verdict-badge ${badgeClass}">${result.verdict}</span>
+        <span class="confidence-text">${result.confidence}% confidence</span>
+      </div>
+      <p class="result-summary">${result.summary}</p>
+      <div class="checks-list">${checksHTML}</div>
+      <p class="result-disclaimer">AI estimate only. For certainty, consult your bank.</p>
+      <div class="result-actions">
+        <button class="action-btn" onclick="copyResult()">📋 Copy</button>
+        <button class="action-btn" onclick="downloadPDF('${currency}','${result.verdict}',${result.confidence})">📄 PDF</button>
+        <button class="action-btn" onclick="shareResult('${currency}','${result.verdict}')">📤 Share</button>
+      </div>
+    </div>`;
+}
+    // ========================
+    // COPY
+    // ========================
+    function copyResult() {
+      const text = document.getElementById('result-card-content').innerText;
+      navigator.clipboard.writeText(text).then(() => alert('✅ Copied!'));
+    }
+
+    // ========================
+    // SHARE
+    // ========================
+    function shareResult(currency, verdict) {
+      const text = `CurrencyGuard Result\nCurrency: ${currency}\nVerdict: ${verdict}`;
+      if (navigator.share) {
+        navigator.share({ title: 'CurrencyGuard', text });
+      } else {
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+      }
+    }
+
+    // ========================
+    // PDF
+    // ========================
+    function downloadPDF(currency, verdict, confidence) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(20); doc.setTextColor(26,26,46);
+      doc.text('CurrencyGuard Report', 20, 25);
+      doc.setFontSize(11); doc.setTextColor(100,100,100);
+      doc.text(`Date: ${new Date().toLocaleString()}`, 20, 35);
+      doc.text(`Currency: ${currency}`, 20, 43);
+      doc.setFontSize(14); doc.setTextColor(26,26,46);
+      doc.text(`Verdict: ${verdict}`, 20, 56);
+      doc.text(`Confidence: ${confidence}%`, 20, 65);
+      if (uploadedPreviewSrc) {
+        try { doc.addImage(uploadedPreviewSrc, 'JPEG', 20, 75, 80, 50); } catch(e) {}
+      }
+      doc.setFontSize(10); doc.setTextColor(150,150,150);
+      doc.text('For verification purposes only.', 20, 275);
+      doc.save(`CurrencyGuard_${currency}_${Date.now()}.pdf`);
+    }
+
+    // ========================
+    // HISTORY
+    // ========================
+    function saveToHistory(result, currency, imgSrc) {
+      const history = JSON.parse(localStorage.getItem('scanHistory') || '[]');
+      history.unshift({ currency, verdict: result.verdict, confidence: result.confidence, summary: result.summary, date: new Date().toLocaleString(), imgSrc });
+      if (history.length > 20) history.pop();
+      localStorage.setItem('scanHistory', JSON.stringify(history));
+    }
+
+    function renderHistory() {
+      const history = JSON.parse(localStorage.getItem('scanHistory') || '[]');
+      const container = document.getElementById('history-list');
+      if (!history.length) { container.innerHTML = '<p class="empty-msg">No scans yet.</p>'; return; }
+      container.innerHTML = history.map(item => {
+        const bc = item.verdict === 'LIKELY GENUINE' ? 'badge-genuine' : item.verdict === 'SUSPICIOUS' ? 'badge-suspicious' : 'badge-uncertain';
+        const ic = item.verdict === 'LIKELY GENUINE' ? '✅' : item.verdict === 'SUSPICIOUS' ? '🚨' : '⚠️';
+        return `<div class="history-card">
+          ${item.imgSrc ? `<img class="history-thumb" src="${item.imgSrc}" alt="scan"/>` : ''}
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:600;">${ic} ${item.currency} — <span class="verdict-badge ${bc}" style="font-size:11px;padding:2px 8px;">${item.verdict}</span></div>
+            <div style="font-size:13px;color:#4a5568;margin-top:4px;">${item.summary || ''}</div>
+            <div class="history-date">${item.date} · ${item.confidence}% confidence</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function clearHistory() {
+      if (confirm('Clear all history?')) { localStorage.removeItem('scanHistory'); renderHistory(); }
+    }
+
+    // INIT
+    document.addEventListener('DOMContentLoaded', renderGuide);
+  </script>
+</body>
+</html>
